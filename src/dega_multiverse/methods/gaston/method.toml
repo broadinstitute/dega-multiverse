@@ -1,0 +1,104 @@
+# GASTON (gaston-spatial 0.0.3): a neural network learns the isodepth, a 1-D
+# coordinate over the tissue, from GLM-PCA factors of the counts; segmented
+# linear regression along the isodepth then splits the tissue into layers.
+# Cells are binned into squares (bin_um), the bins are the units of GLM-PCA,
+# training and layering, and every cell takes its bin's layer. The isodepth is
+# also evaluated at each cell's own position (the "isodepth" obs extra).
+# Analyses that share the GLM-PCA settings run in one job: GLM-PCA once
+# (persisted), training once per architecture/epochs/restarts/seed (persisted),
+# then the layers for every num_layers or n_labels target.
+
+[method]
+name = "gaston"
+display_name = "GASTON (isodepth layers)"
+description = "Layers along a learned isodepth: GLM-PCA of binned counts, a neural isodepth, segmented regression"
+upstream = "https://github.com/raphael-group/GASTON"
+upstream_version = "0.0.3"
+citation = "Chitra U, Arnold BJ, Sarkar H, et al. (2025) Mapping the topography of spatial gene expression with interpretable deep learning. Nat Methods, doi:10.1038/s41592-024-02503-3; GLM-PCA: Townes FW et al. (2019) Genome Biol 20:295"
+spatial = true
+element_type = "cell"
+scale_param = "bin_um"
+label_order = "ordered"   # layer 0 has the lowest isodepth; oriented along a linear spatial axis (README)
+key_packages = ["gaston-spatial", "torch", "glmpca", "statsmodels", "numpy", "scipy", "scikit-learn", "anndata"]
+
+[envs.main]
+python = "3.11.13"
+indexes = { cpu = "https://download.pytorch.org/whl/cpu" }
+check = "import torch, glmpca, kneed; from gaston import neural_net, dp_related, model_selection; assert torch.version.cuda is None, f'CUDA build of torch: {torch.version.cuda}'; print('torch', torch.__version__, 'cpu-only')"
+
+[resources]
+# Reference (spec section 14): L2_12, 112,312 cells, 20 µm bins (16,159), 16 threads:
+# 19 min GLM-PCA + 53 min training (4,320 s) and 6.0 GB peak RSS. Scaled to
+# 100k cells below; both really scale with the number of bins (tissue area).
+# Threads: the [100, 100] network on 16,159 bins trains at 23.8 ms/epoch with 1
+# thread, 16.7 with 4 and 17.0 with 16 (measured on macOS arm64, torch 2.7.1), and
+# GLM-PCA is mostly single-threaded numpy, so 4 threads give nearly all the speed.
+memory_gb = 5.4
+threads = 4
+runtime_s_per_100k = 3850
+
+[params]
+bin_um = 20.0          # side of the square bins, µm; 0 uses every element as a unit (no binning)
+n_genes = 5000         # GLM-PCA on the genes with the most counts (as GASTON's tutorials select them)
+glmpca_dims = 20       # GLM-PCA factors
+glmpca_penalty = 5.0   # L2 penalty on the factors (glmpca default 1)
+glmpca_iters = 30      # ctl maxIter, as in GASTON's tutorials (glmpca default 1000)
+glmpca_eps = 0.0001    # ctl eps (relative deviance change for convergence)
+glmpca_seed = 0        # numpy seed for GLM-PCA's random start; separate from seed, so seeds share GLM-PCA
+hidden_isodepth = [100, 100]    # hidden layers of the isodepth network d(x, y)
+hidden_expression = [100, 100]  # hidden layers of the expression network h(isodepth)
+epochs = 50000         # full-batch Adam epochs per restart
+restarts = 3           # trainings from seeds seed*restarts + 0, 1, ...; the lowest final loss is kept
+num_layers = 10        # layers along the isodepth (set by an n_labels target)
+num_buckets = 50       # isodepth buckets for the segmentation (get_isodepth_labels default)
+seed = 0
+
+[params.short]
+bin_um = "bin"
+n_genes = "g"
+glmpca_dims = "dims"
+glmpca_penalty = "pen"
+hidden_isodepth = "hs"
+hidden_expression = "hx"
+epochs = "ep"
+restarts = "rs"
+num_layers = "L"
+num_buckets = "nb"
+
+[[stages]]
+name = "glmpca"
+params = ["bin_um", "n_genes", "glmpca_dims", "glmpca_penalty", "glmpca_iters", "glmpca_eps", "glmpca_seed"]
+persist = true
+
+[[stages]]
+name = "train"
+params = ["hidden_isodepth", "hidden_expression", "epochs", "restarts", "seed"]
+persist = true
+
+[[stages]]
+name = "layers"
+params = ["num_layers", "num_buckets"]
+
+[n_labels]
+mode = "exact"
+param = "num_layers"
+
+[smoke]
+bin_um = 50.0
+n_genes = 100
+glmpca_dims = 8
+glmpca_iters = 10
+epochs = 2000
+restarts = 1
+
+[outputs.extras]
+isodepth = { file = "isodepth.parquet", kind = "obs" }
+
+# Named parameter sets; each says where its values come from.
+[presets.reference]
+source = "dega-domains reference run on L2_12 (spec section 14): 20 µm bins; GLM-PCA 20 dims of the top 5,000 genes, penalty 5; [100, 100] networks, 50,000 epochs x 3 restarts; 10 layers (the defaults)"
+params = { bin_um = 20.0, n_genes = 5000, glmpca_dims = 20, glmpca_penalty = 5.0, hidden_isodepth = [100, 100], hidden_expression = [100, 100], epochs = 50000, restarts = 3, num_layers = 10 }
+
+[presets.tutorial]
+source = "GASTON tutorials (docs/notebooks/tutorials): [20, 20] networks, 10,000 Adam epochs, 30 restarts; GLM-PCA as in the Xenium tutorial: 20 dims of the top 10,000 genes, penalty 1, 30 iterations, eps 1e-4"
+params = { n_genes = 10000, glmpca_dims = 20, glmpca_penalty = 1.0, hidden_isodepth = [20, 20], hidden_expression = [20, 20], epochs = 10000, restarts = 30 }

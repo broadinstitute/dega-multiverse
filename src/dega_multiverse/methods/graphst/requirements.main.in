@@ -1,0 +1,33 @@
+# GraphST 1.1.1 on PyPI declares only `requests`. The packages below are what its
+# modules import: GraphST/__init__.py imports utils.py and preprocess.py, which import
+# torch, scanpy, ot (POT), scipy, scikit-learn and tqdm.
+GraphST==1.1.1
+
+# CPU-only torch: [envs.main] adds the PyTorch CPU index, so Linux gets torch==2.9.1+cpu
+# (no CUDA libraries) and macOS the plain build. Pinned to the version tested with GraphST's
+# sparse path (torch.spmm, the legacy torch.sparse.FloatTensor constructor in
+# preprocess_adj_sparse, GraphST.train's Adam and BCE losses).
+torch==2.9.1
+
+# The same scanpy as the leiden adapter: HVG, normalize_total, log1p, scale, neighbors, Leiden.
+scanpy==1.11.5
+
+# GraphST's preprocess() selects genes with sc.pp.highly_variable_genes(flavor="seurat_v3"),
+# which needs scikit-misc (loess); scanpy does not install it.
+scikit-misc
+
+# `import ot` runs when GraphST is imported (its dense distance matrices are not used here).
+POT
+
+# sc.tl.leiden(flavor="igraph"), which replaces R mclust here.
+igraph
+
+# GraphST imports scipy.sparse.csc and scipy.sparse.csr, deprecated module paths that
+# SciPy plans to remove in 2.0.
+scipy<2
+
+# PCA of the embedding (GraphST's clustering() uses sklearn PCA with 20 components).
+scikit-learn
+
+# GraphST.train's progress bar, which the adapter reports as epochs.
+tqdm

@@ -1,0 +1,69 @@
+# Points2Regions on cells: each cell becomes synthetic points, one per count of
+# the highly variable genes, at the cell's position. Points2Regions rasterizes
+# the points (pixel_width), smooths the per-pixel gene counts over a pyramid of
+# coarser grids up to smoothing_um, clusters the pixels with MiniBatchKMeans
+# (1.5 x num_clusters centres) merged to num_clusters by complete-linkage
+# cosine clustering, and each cell takes its pixel's cluster.
+
+[method]
+name = "points2regions"
+display_name = "Points2Regions"
+description = "MiniBatchKMeans regions of multi-scale smoothed gene-count rasters, cells as points"
+upstream = "https://github.com/wahlby-lab/Points2Regions"
+upstream_version = "0.0.6"
+citation = "Andersson et al. (2024) Points2Regions: Fast, interactive clustering of imaging-based spatial transcriptomics data. Cytometry A 105:677-687, doi:10.1002/cyto.a.24884"
+spatial = true
+element_type = "cell"
+scale_param = "smoothing_um"
+key_packages = ["points2regions", "scanpy", "scikit-learn", "scipy", "numpy", "anndata"]
+
+[envs.main]
+python = "3.11.13"
+check = "import points2regions, scanpy, sklearn"
+
+[resources]
+memory_gb = 6            # at 100k cells; 6.5 GB measured on 112k cells x 10k genes
+threads = 4              # mostly single-threaded scipy; MiniBatchKMeans uses OpenMP
+runtime_s_per_100k = 40  # 41 s measured on 112k cells (2,000 HVGs, 16 threads)
+
+[params]
+n_top_genes = 2000   # 0, or at least the number of genes: every gene
+pixel_width = 1.0    # µm, the finest raster
+smoothing_um = 100.0  # µm, the coarsest raster (upstream pixel_smoothing = smoothing_um / pixel_width)
+num_clusters = 10
+seed = 42            # Points2Regions.fit default
+
+[params.short]
+n_top_genes = "hvg"
+pixel_width = "px"
+smoothing_um = "sm"
+num_clusters = "nc"
+
+[[stages]]
+name = "hvg"
+params = ["n_top_genes"]
+persist = true       # only the gene indices
+
+[[stages]]
+name = "features"
+params = ["pixel_width", "smoothing_um"]
+
+[[stages]]
+name = "cluster"
+params = ["num_clusters", "seed"]
+
+[n_labels]
+mode = "exact"
+param = "num_clusters"
+
+[smoke]
+# The defaults suit the synthetic data (cells about 22 µm apart, 100 µm smoothing)
+# and finish in seconds; nothing to override.
+
+[presets.reference_l2_12]
+source = "dega-domains reference run on L2_12 (spec section 14): 2,000 HVGs, 1 µm pixels, 100 µm smoothing, 10 clusters"
+params = { n_top_genes = 2000, pixel_width = 1.0, smoothing_um = 100.0, num_clusters = 10 }
+
+[presets.all_genes]
+source = "targeted panels (e.g. Xenium, MERFISH): every gene becomes points"
+params = { n_top_genes = 0 }

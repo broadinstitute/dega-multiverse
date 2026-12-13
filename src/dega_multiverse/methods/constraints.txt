@@ -1,0 +1,4 @@
+# Applied to every lock (uv pip compile --constraints). Pins known to work
+# together; see the spec's pitfalls section.
+pynndescent==0.5.13
+umap-learn==0.5.12

@@ -1,0 +1,37 @@
+# SpatialFusion, the version of the reference run. It is installed without its
+# `cpu` extra: that extra asks for torch>=2.3,<2.6, and the PyPI dgl 2.1.0 below
+# ships no libraries for torch 2.3 or later. spatialfusion itself declares no
+# torch or dgl requirement, so nothing else pulls the extra in.
+spatialfusion==0.3.0
+
+# The graph library of SpatialFusion's GCN (dgl.nn.GraphConv). 2.1.0 is the last
+# DGL release on PyPI (later ones are only on data.dgl.ai, as the upstream README
+# shows). Its wheels exist for Linux x86_64 and macOS arm64 (cp38-cp312) and carry
+# the torch-specific libraries (tensoradapter, graphbolt, dgl_sparse) for torch
+# 2.0.0 to 2.2.1 only.
+dgl==2.1.0
+
+# The newest torch that dgl 2.1.0 was built for, and the version of the reference
+# run. From the CPU index on Linux (torch==2.2.1+cpu, without CUDA libraries).
+torch==2.2.1
+
+# torch 2.2 wheels were compiled against NumPy 1.x and fail to exchange arrays
+# with NumPy 2 ("A module that was compiled using NumPy 1.x cannot be run in
+# NumPy 2.x").
+numpy<2
+
+# `import dgl` imports dgl.graphbolt (through dgl.distributed), which loads
+# libgraphbolt_pytorch_<torch version> (so torch >= 2.3 fails right at import:
+# "Cannot find DGL C++ graphbolt library") and imports torchdata.datapipes and
+# pydantic. torchdata 0.7.1 is the release that came with torch 2.2 (0.10 and
+# later removed datapipes); pydantic is imported but not declared by dgl 2.1.0
+# (its code handles pydantic 1 and 2).
+torchdata==0.7.1
+pydantic
+
+# Neighbours and Leiden on the SpatialFusion embedding (the upstream tutorial's
+# sc.pp.neighbors + sc.tl.leiden(flavor="igraph", n_iterations=2)). The same
+# scanpy as the leiden adapter; spatialfusion asks for scanpy<2 and anndata<0.12.
+scanpy==1.11.5
+leidenalg
+igraph

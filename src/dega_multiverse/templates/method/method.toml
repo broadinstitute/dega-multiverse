@@ -1,0 +1,42 @@
+# A dega-multiverse method. Fill in [method], list the packages in
+# requirements.main.in, write run.py, then:
+#   dega-multiverse env lock {{name}}
+#   dega-multiverse env check {{name}} --smoke
+
+[method]
+name = "{{name}}"
+display_name = "{{name}}"
+description = "One sentence: what labels this method makes"
+upstream = ""          # repository URL
+upstream_version = ""  # the version pinned in requirements.main.in
+citation = ""
+spatial = false        # does the method use coordinates?
+element_type = "cell"  # cell | bin | hextile: what is labeled
+label_order = "arbitrary"  # or "ordered" (e.g. depth layers)
+key_packages = []      # packages whose versions run.json records
+
+[envs.main]
+python = "3.11.13"  # the exact version: uv builds every environment with it
+check = ""             # e.g. "import mypackage"
+
+[resources]
+memory_gb = 4          # at 100k cells
+threads = 4
+runtime_s_per_100k = 300
+
+[params]
+seed = 0
+# your parameters and their defaults; "" marks a required parameter
+
+# Stages let analyses share work: list the parameters each stage uses, in order.
+# Analyses that share the first stage's parameters run in one job.
+# [[stages]]
+# name = "embed"
+# params = ["..."]
+# persist = true   # also keep the result between runs
+
+[n_labels]
+mode = "native"  # exact (param = the method's own k), search (search_param, bounds), or native
+
+[smoke]
+# parameter overrides for smoke runs (fewer epochs, smaller models)

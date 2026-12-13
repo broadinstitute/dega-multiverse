@@ -1,0 +1,22 @@
+# GASTON, the version the reference run used. It also declares jupyterlab,
+# seaborn and matplotlib as runtime dependencies, so they (and jupyterlab's
+# large tree) end up in the environment although the adapter never uses them;
+# uv cannot drop declared dependencies. matplotlib is imported by
+# gaston.dp_related at module level, so it is needed anyway.
+gaston-spatial==0.0.3
+
+# GASTON's network uses only nn.Linear, ReLU, Adam and MSELoss, so any torch 2.x
+# works. Its environment.yml pins torch 2.0.0, whose wheels need numpy < 2; 2.7.1
+# supports numpy 2 and has CPU wheels for Linux x86_64 and macOS arm64 (the CPU
+# index gives torch==2.7.1+cpu on Linux, without the CUDA libraries).
+torch==2.7.1
+
+# GLM-PCA (Townes 2019), as in GASTON's tutorials (`from glmpca import glmpca`).
+# glmpca 0.1.0 is the only release; it declares no dependencies but imports
+# scipy and statsmodels.
+glmpca==0.1.0
+statsmodels
+
+# Undeclared by gaston-spatial: gaston.model_selection imports it. 0.8.5 is the
+# version in GASTON's environment.yml.
+kneed==0.8.5

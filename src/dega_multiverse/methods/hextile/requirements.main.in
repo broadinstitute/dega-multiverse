@@ -1,0 +1,7 @@
+celldega==0.29.1
+scanpy==1.11.5
+leidenalg
+igraph
+# spatialdata-io 0.7.1 asks for spatialdata>=0.7.3a0, which lets the resolver
+# pick a pre-release; pin the stable release instead.
+spatialdata==0.7.3

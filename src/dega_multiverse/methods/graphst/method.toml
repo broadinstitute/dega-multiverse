@@ -1,0 +1,112 @@
+# GraphST (Long et al. 2023): a graph autoencoder with self-supervised contrastive
+# learning over a spatial kNN graph of cells, then Leiden clustering of the PCA of
+# its embedding. Ported for single cells at ~100k scale, CPU only:
+#   - the sparse 3-NN spatial graph of GraphST's Stereo-seq / Slide-seq path,
+#     built without GraphST's dense n x n arrays;
+#   - Leiden (igraph, 2 iterations) instead of R mclust;
+#   - spatial label refinement by a KD-tree majority vote over 50 neighbours.
+# Analyses that share the training parameters run in one job: train once (and
+# keep the embedding in the stage cache), then PCA, a kNN graph and Leiden for
+# each clustering setting. See README.md for every deviation from upstream.
+
+[method]
+name = "graphst"
+display_name = "GraphST"
+description = "Leiden clusters of GraphST's self-supervised graph embedding of cells (sparse spatial graph)"
+upstream = "https://github.com/JinmiaoChenLab/GraphST"
+upstream_version = "1.1.1"
+citation = "Long et al. (2023) Spatially informed clustering, integration, and deconvolution of spatial transcriptomics with GraphST. Nat Commun 14:1155, doi:10.1038/s41467-023-36796-3"
+spatial = true
+element_type = "cell"
+key_packages = ["GraphST", "torch", "scanpy", "anndata", "igraph", "scikit-learn", "scikit-misc", "scipy", "numpy", "pynndescent"]
+platforms = ["linux-x86_64", "macos-arm64"]
+
+[envs.main]
+python = "3.11.13"
+indexes = { cpu = "https://download.pytorch.org/whl/cpu" }
+check = "import torch, GraphST, scanpy, igraph, skmisc, sklearn; assert torch.version.cuda is None, f'torch built with CUDA {torch.version.cuda}'; print('torch', torch.__version__, 'cuda', torch.version.cuda)"
+
+[resources]
+# Measured on L2_12 (112,312 cells, 10,000 genes, 16 threads, CPU): 54 min of
+# training + 9 min of clustering, peak RSS 12.3 GB.
+memory_gb = 12.3            # at 100k cells
+threads = 16
+runtime_s_per_100k = 3370   # (54 + 9) min x 100k / 112k
+max_analyses_per_job = 50
+
+[params]
+# training (stage "train", persisted); defaults are GraphST 1.1.1's
+n_top_genes = 3000          # seurat_v3 HVGs; 0, or at least the number of genes: every gene
+n_spatial_neighbors = 3     # k of the spatial kNN graph (construct_interaction_KNN)
+epochs = 600
+learning_rate = 0.001
+weight_decay = 0.0
+dim_output = 64
+alpha = 10.0                # weight of the reconstruction loss
+beta = 1.0                  # weight of the contrastive losses
+seed = 41                   # GraphST's random_seed: weights and per-epoch permutations
+# clustering (GraphST's clustering(method="leiden"): PCA 20, 50-NN graph, random_state 0)
+n_pcs = 20
+n_neighbors = 50
+resolution = 1.0            # used as is without an n_labels target
+cluster_seed = 0            # Leiden random_state; separate from seed, so no retraining
+refine = true               # spatial majority vote (GraphST's refine_label)
+refine_radius = 50          # neighbours in the vote (GraphST's `radius`)
+
+[params.short]
+n_top_genes = "hvg"
+n_spatial_neighbors = "snn"
+epochs = "ep"
+learning_rate = "lr"
+weight_decay = "wd"
+dim_output = "dim"
+n_pcs = "pc"
+n_neighbors = "nn"
+resolution = "res"
+cluster_seed = "cs"
+refine = "ref"
+refine_radius = "rad"
+
+# The trained result is a cells x HVGs reconstruction (about 1.35 GB at 112k cells),
+# so the cache keeps its 20-PC projection instead (about 9 MB). The pca stage's key
+# covers the training parameters too; jobs still share training in memory, and only
+# a change of n_pcs (fixed at 20 by GraphST) retrains.
+[[stages]]
+name = "train"
+params = ["n_top_genes", "n_spatial_neighbors", "epochs", "learning_rate", "weight_decay", "dim_output", "alpha", "beta", "seed"]
+
+[[stages]]
+name = "pca"
+params = ["n_pcs"]
+persist = true
+
+[[stages]]
+name = "neighbors"
+params = ["n_neighbors"]
+
+[[stages]]
+name = "leiden"
+# the n_labels search picks the resolution, so the target is part of this stage
+params = ["resolution", "cluster_seed", "n_labels", "n_labels_tol", "min_label_frac"]
+
+[[stages]]
+name = "refine"
+params = ["refine", "refine_radius"]
+
+[n_labels]
+mode = "search"
+search_param = "resolution"
+bounds = [0.01, 5.0]
+increasing = true
+max_iter = 20
+
+[smoke]
+epochs = 100
+
+[outputs.extras]
+emb_pca = { file = "emb_pca.npy", kind = "obsm" }
+
+# Named parameter sets; each says where its values come from.
+[presets.graphst_defaults]
+source = "GraphST 1.1.1 function defaults: GraphST(epochs=600, learning_rate=0.001, dim_output=64, alpha=10, beta=1, random_seed=41); clustering(method='leiden', refinement=False, radius=50); search_res n_neighbors=50"
+params = { refine = false }

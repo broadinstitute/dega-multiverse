@@ -1,0 +1,35 @@
+# The scGPT environment: whole-human scGPT embeddings of the cells, run by
+# scgpt_embed.py as a subprocess of run.py (which runs in the main environment).
+
+# The scGPT release of the reference run (SpatialFusion's unimodal-embeddings
+# Dockerfile pins scgpt==0.2.4). scGPT also declares scvi-tools<1.0, scib,
+# cell-gears<0.0.3 and orbax<0.1.8, which the embedding code never imports;
+# uv cannot drop declared dependencies, so they are in the environment anyway.
+scgpt==0.2.4
+
+# scGPT's GeneVocab subclasses torchtext's C++ Vocab, so torchtext's compiled
+# extension must match torch exactly: torchtext 0.18.0 (the last release) is
+# built for torch 2.3.0, the torch of the upstream Dockerfile. From the CPU index
+# on Linux (torch==2.3.0+cpu, without CUDA libraries).
+torch==2.3.0
+torchtext==0.18.0
+
+# torch 2.3.0 wheels were compiled against NumPy 1.x; scvi-tools<1.0 and numba
+# want NumPy 1.x too.
+numpy<2
+
+# Undeclared by scgpt 0.2.4: scgpt.utils imports IPython at module level, so
+# `import scgpt` fails without it (the upstream Dockerfile installs it too).
+# IPython 9 needs Python 3.11; the resolver picks an 8.x for 3.10.
+ipython
+
+# `import scgpt` imports datasets (scgpt.scbank). datasets < 2.15 subclasses
+# pyarrow.PyExtensionType, which recent pyarrow (base.in asks for >= 14) no longer
+# has; 2.15 and later use pyarrow.ExtensionType. scgpt wants datasets < 3, and
+# datasets 2.x imports huggingface_hub APIs that huggingface-hub 1.0 removed.
+datasets>=2.15,<3
+huggingface-hub<1
+
+# Highly variable genes with flavor="seurat_v3", as scGPT's Preprocessor does on
+# raw counts (scGPT declares it; listed so the reason is on record).
+scikit-misc

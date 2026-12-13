@@ -1,0 +1,164 @@
+# SpatialFusion (RNA only): whole-human scGPT embeddings of each cell (mouse genes
+# mapped to human 1:1 orthologs), SpatialFusion's pretrained paired autoencoder
+# and RNA-only GCN on a 30-NN spatial graph, then Leiden on the 10-dimensional
+# result. Two environments: `main` (spatialfusion, torch 2.2.1, dgl 2.1.0) runs
+# run.py; `scgpt` (scgpt 0.2.4, torch 2.3.0) runs scgpt_embed.py as a subprocess.
+# See README.md for every adaptation from upstream.
+
+[method]
+name = "spatialfusion"
+display_name = "SpatialFusion (RNA only)"
+description = "Leiden clusters of SpatialFusion's GCN embedding of scGPT cell embeddings on a spatial kNN graph"
+upstream = "https://github.com/uhlerlab/spatialfusion"
+upstream_version = "0.3.0"
+citation = "Yates J, Shavakhi M, Choueiri T, Camp SY, Van Allen EM, Uhler C (2026) SpatialFusion: A lightweight multimodal framework for pathway-informed spatial niche mapping. bioRxiv doi:10.64898/2026.03.16.712056; Cui H et al. (2024) scGPT: toward building a foundation model for single-cell multi-omics using generative AI. Nat Methods 21:1470-1480"
+spatial = true
+element_type = "cell"
+key_packages = ["spatialfusion", "torch", "dgl", "scanpy", "anndata", "leidenalg", "igraph", "numpy", "scikit-learn"]
+# Both environments build on macOS arm64 too (dgl 2.1.0 and torchtext 0.18.0
+# have cp310 wheels for it); measured there and on Linux x86_64 locks.
+platforms = ["linux-x86_64", "macos-arm64"]
+
+[envs.main]
+python = "3.10.22"
+# DGLBACKEND: without it, dgl writes ~/.dgl/config.json on first import.
+indexes = { cpu = "https://download.pytorch.org/whl/cpu" }
+check = "import os; os.environ.setdefault('DGLBACKEND', 'pytorch'); import torch, dgl, spatialfusion, scanpy, leidenalg, igraph; assert torch.version.cuda is None, torch.version.cuda; from spatialfusion.embed.embed import run_full_embedding; g = dgl.add_self_loop(dgl.graph(([0, 1], [1, 2]), num_nodes=3)); h = dgl.nn.GraphConv(4, 2)(g, torch.ones(3, 4)); assert tuple(h.shape) == (3, 2); print('torch', torch.__version__, 'dgl', dgl.__version__)"
+
+[envs.scgpt]
+python = "3.10.22"
+indexes = { cpu = "https://download.pytorch.org/whl/cpu" }
+# scgpt_embed.selftest(): imports, torch.version.cuda is None, the tokenizer,
+# scGPT's binning, checkpoint key mapping and a forward pass of a tiny random
+# scGPT model (the real checkpoint is an asset, fetched after the build).
+check = "import scgpt_embed; scgpt_embed.selftest()"
+
+[resources]
+# Reference (spec section 14): L2_12, 112,312 cells x 10,000 genes, 16 threads,
+# CPU: 69 min, of which scGPT 67 min, and 103.5 GB peak because the
+# zero-shot-scfoundation wrapper tokenized every cell at once (and ran without
+# torch.no_grad). This adapter embeds in chunks of `chunk_size` cells under
+# no_grad; see README.md "Memory" for how memory_gb was estimated.
+memory_gb = 8              # at 100k cells
+threads = 16
+runtime_s_per_100k = 3700  # 69 min x 100k / 112k (reference); scGPT dominates
+max_analyses_per_job = 60
+
+[params]
+# genes: "mouse" maps mouse symbols to human ones through 1:1 orthologs of the
+# MGI table (asset mgi_orthologs); "human" uses the gene symbols as they are.
+species = "mouse"
+# false replaces the scGPT embedding by a zero-padded PCA of the same width
+# (for the smoke run: synthetic genes have no human orthologs); recorded in notes.
+use_scgpt = true
+# scGPT preprocessing and tokenization (zero-shot-scfoundation / SpatialFusion
+# unimodal-embeddings defaults): genes with fewer counts dropped, seurat_v3 HVGs,
+# per-cell quantile bins, at most max_seq_len tokens per cell.
+min_gene_counts = 3
+n_hvg = 1200
+n_bins = 51
+max_seq_len = 1200
+scgpt_seed = 42           # set before the model is built and the cells binned (upstream default 42)
+# How the scGPT checkpoint is loaded. "upstream": as SpatialFusion's own workflow
+# (zero-shot-scfoundation v0.1.1, without flash-attn) loads it: the attention input
+# projections don't match by name and keep their initialization, seeded with
+# scgpt_seed. SpatialFusion's tutorials logged this load, and its pretrained AE and
+# GCN expect embeddings made this way (README). "full": every weight of the checkpoint.
+scgpt_load = "upstream"
+# scGPT run settings that don't change the embeddings (not in any stage key)
+chunk_size = 10000        # cells binned, tokenized and embedded at a time: bounds memory
+scgpt_batch_size = 16     # cells per forward pass
+# SpatialFusion
+spatial_k = 30            # neighbours of the spatial graph of the GCN (upstream k=30)
+# clustering of the SpatialFusion embedding
+n_neighbors = 15
+resolution = 0.07         # upstream RNA-only tutorial
+seed = 0
+
+[params.short]
+resolution = "res"
+n_neighbors = "nn"
+spatial_k = "sk"
+n_hvg = "hvg"
+use_scgpt = "scgpt"
+scgpt_seed = "ss"
+scgpt_load = "load"
+species = "sp"
+
+[[stages]]
+name = "scgpt"
+params = ["species", "use_scgpt", "min_gene_counts", "n_hvg", "n_bins", "max_seq_len", "scgpt_seed", "scgpt_load"]
+persist = true
+
+[[stages]]
+name = "fusion"
+params = ["spatial_k"]
+persist = true
+
+[[stages]]
+name = "neighbors"
+params = ["n_neighbors"]
+
+[[stages]]
+name = "leiden"
+params = ["resolution", "seed"]
+
+[n_labels]
+mode = "search"
+search_param = "resolution"
+bounds = [0.005, 3.0]
+increasing = true
+max_iter = 25
+
+[smoke]
+use_scgpt = false
+
+[outputs.extras]
+embedding = { file = "embedding.parquet", kind = "obsm" }
+
+# -- assets -----------------------------------------------------------------------------------
+
+# MGI's mouse-human homology report. MGI regenerates it, so no sha256 is pinned:
+# dega-multiverse records the sha256 of the copy it downloaded, and run.json
+# records it with the ortholog counts.
+[[assets]]
+name = "mgi_orthologs"
+url = "https://www.informatics.jax.org/downloads/reports/HOM_MouseHumanSequence.rpt"
+file = "HOM_MouseHumanSequence.rpt"
+manual = "Download https://www.informatics.jax.org/downloads/reports/HOM_MouseHumanSequence.rpt into this folder."
+
+# The scGPT whole-human checkpoint (scGPT README, "whole-human (recommended)"):
+# Google Drive folder https://drive.google.com/drive/folders/1oWh_-ZRdhtoGQ2Fw24HP41FgLoomVo-y
+# One asset per file (an asset has one url). Google Drive refuses scripts at
+# times (quotas); then download the three files by hand into the folders the
+# error names. run.py checks every file against these sha256s either way.
+[[assets]]
+name = "scgpt_human_args"
+url = "https://drive.usercontent.google.com/download?export=download&confirm=t&id=1hh2zGKyWAx3DyovD30GStZ3QlzmSqdk1"
+sha256 = "c18e075e018140cb8b2d9029387b9de26607a5ce6a8ccabd6ead70cd76b95d60"
+file = "args.json"
+manual = "Download args.json of the scGPT whole-human checkpoint (https://drive.google.com/drive/folders/1oWh_-ZRdhtoGQ2Fw24HP41FgLoomVo-y) into this folder."
+
+[[assets]]
+name = "scgpt_human_vocab"
+url = "https://drive.usercontent.google.com/download?export=download&confirm=t&id=1H3E_MJ-Dl36AQV6jLbna2EdvgPaqvqcC"
+sha256 = "acca93d114ca62c3f0f50debbd23e8c87f0714f4737764454f6b2b13f2e8580f"
+file = "vocab.json"
+manual = "Download vocab.json of the scGPT whole-human checkpoint (https://drive.google.com/drive/folders/1oWh_-ZRdhtoGQ2Fw24HP41FgLoomVo-y) into this folder."
+
+[[assets]]
+name = "scgpt_human_model"
+url = "https://drive.usercontent.google.com/download?export=download&confirm=t&id=14AebJfGOUF047Eg40hk57HCtrb0fyDTm"
+sha256 = "6cb5d451ab5c4b33eb673adbe4fddc61d2389df1b89b7651a9fe2e557572b922"
+file = "best_model.pt"
+manual = "Download best_model.pt (205 MB) of the scGPT whole-human checkpoint (https://drive.google.com/drive/folders/1oWh_-ZRdhtoGQ2Fw24HP41FgLoomVo-y) into this folder."
+
+# -- presets ----------------------------------------------------------------------------------
+
+[presets.tutorial]
+source = "SpatialFusion 0.3.0 tutorials/embed-rna-only.ipynb: scGPT n_hvg=1200, max_seq_len=1200, input_bins=51, seed=42; run_full_embedding(combine_mode='z2', k=30); sc.pp.neighbors defaults; sc.tl.leiden(resolution=0.07, flavor='igraph', n_iterations=2)"
+params = { n_hvg = 1200, max_seq_len = 1200, n_bins = 51, scgpt_seed = 42, scgpt_load = "upstream", spatial_k = 30, n_neighbors = 15, resolution = 0.07 }
+
+[presets.l2_12_reference]
+source = "the reference run on L2_12 (spec section 14): tutorial settings, Leiden resolution 0.13 found by bisection for 10 domains"
+params = { n_hvg = 1200, max_seq_len = 1200, n_bins = 51, scgpt_seed = 42, scgpt_load = "upstream", spatial_k = 30, n_neighbors = 15, resolution = 0.13 }

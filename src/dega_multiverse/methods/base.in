@@ -1,0 +1,6 @@
+# Every method environment gets these: the adapter helper (dmv_helper) needs them,
+# and anndata must read input.h5ad. Locks are compiled with this file.
+anndata>=0.10
+numpy
+pandas>=2.0
+pyarrow>=14

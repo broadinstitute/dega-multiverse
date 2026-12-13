@@ -1,0 +1,67 @@
+# Hextile niches with Celldega: tile the tissue with hexagons, describe each by
+# the composition of a cell-category column (e.g. cell types or a Leiden
+# clustering), cluster the hexagons (PCA -> kNN -> Leiden), and give each cell
+# its hexagon's niche. Cells in hexagons with fewer than min_cells cells stay
+# unlabeled.
+
+[method]
+name = "hextile"
+display_name = "Hextile niches (Celldega)"
+description = "Leiden clusters of hexagonal tiles by cell-category composition"
+upstream = "https://github.com/broadinstitute/celldega"
+upstream_version = "0.29.1"
+citation = "Celldega (Broad Institute): celldega.nbhd.generate_hextile and calc_nbhd_by_pop"
+spatial = true
+element_type = "cell"
+scale_param = "diameter"
+obs_params = ["category"]
+key_packages = ["celldega", "scanpy", "geopandas", "shapely", "leidenalg", "igraph"]
+
+[envs.main]
+python = "3.11.13"
+check = "import celldega, scanpy, geopandas"
+
+[resources]
+memory_gb = 3
+threads = 2
+runtime_s_per_100k = 60
+
+[params]
+category = ""   # required: an obs column of the input (prepare(obs_columns=[...]))
+diameter = 100.0  # µm
+min_cells = 5
+n_comps = 15
+n_neighbors = 15
+resolution = 0.3
+seed = 0
+
+[params.short]
+diameter = "d"
+resolution = "res"
+n_neighbors = "nn"
+
+[[stages]]
+name = "compose"
+params = ["category", "diameter", "min_cells"]
+persist = true
+
+[[stages]]
+name = "pca"
+params = ["n_comps"]
+
+[[stages]]
+name = "neighbors"
+params = ["n_neighbors"]
+
+[[stages]]
+name = "leiden"
+params = ["resolution", "seed"]
+
+[n_labels]
+mode = "search"
+search_param = "resolution"
+bounds = [0.01, 5.0]
+increasing = true
+
+[smoke]
+n_neighbors = 8

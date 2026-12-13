@@ -1,0 +1,73 @@
+# Leiden clustering with scanpy: the reference adapter for parameter sweeps.
+# normalize -> log1p -> HVG -> (scale) -> PCA -> kNN graph -> Leiden.
+# Analyses that share the PCA parameters run in one job: PCA once, each
+# n_neighbors graph once, then Leiden for every resolution and seed.
+
+[method]
+name = "leiden"
+display_name = "Leiden (scanpy)"
+description = "Leiden clustering of a kNN graph on PCA of log-normalized counts"
+upstream = "https://github.com/scverse/scanpy"
+upstream_version = "1.11.5"
+citation = "Traag, Waltman & van Eck (2019) Sci Rep 9:5233; Wolf, Angerer & Theis (2018) Genome Biol 19:15"
+spatial = false
+element_type = "cell"
+key_packages = ["scanpy", "anndata", "leidenalg", "igraph", "numpy", "scikit-learn", "pynndescent"]
+
+[envs.main]
+python = "3.11.13"
+check = "import scanpy, leidenalg, igraph"
+
+[resources]
+memory_gb = 4            # at 100k cells
+threads = 4
+runtime_s_per_100k = 90  # PCA + one graph + one Leiden, for the progress estimate
+max_analyses_per_job = 60
+
+[params]
+target_sum = 10000.0
+n_top_genes = 2000  # 0, or at least the number of genes: use every gene
+scale = false
+n_comps = 50
+n_neighbors = 15
+resolution = 1.0
+seed = 0
+
+[params.short]
+n_neighbors = "nn"
+resolution = "res"
+n_top_genes = "hvg"
+n_comps = "pc"
+target_sum = "ts"
+
+[[stages]]
+name = "pca"
+params = ["target_sum", "n_top_genes", "scale", "n_comps"]
+persist = true
+
+[[stages]]
+name = "neighbors"
+params = ["n_neighbors"]
+
+[[stages]]
+name = "leiden"
+params = ["resolution", "seed"]
+
+[n_labels]
+mode = "search"
+search_param = "resolution"
+bounds = [0.01, 5.0]
+increasing = true
+max_iter = 20
+
+[smoke]
+n_comps = 20
+
+# Named parameter sets; each says where its values come from.
+[presets.scanpy_defaults]
+source = "scanpy 1.11 function defaults: pp.pca n_comps=50, pp.neighbors n_neighbors=15, tl.leiden resolution=1"
+params = { n_comps = 50, n_neighbors = 15, resolution = 1.0 }
+
+[presets.all_genes]
+source = "targeted panels (e.g. Xenium, MERFISH): every gene, no HVG selection"
+params = { n_top_genes = 0 }

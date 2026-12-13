@@ -1,0 +1,17 @@
+# The version the reference run used (the latest release, 2023).
+SpaGCN==1.2.7
+# CPU builds from the PyTorch CPU index ([envs.main] indexes): torch==X+cpu on
+# Linux, the plain build on macOS. SpaGCN uses only basic tensor ops (mm, spmm
+# with a dense matrix, Adam); 2.11 supports numpy 2 and is the last release with
+# macOS 11 wheels (2.12 and later need macOS 14).
+torch==2.11.0
+# SpaGCN starts its training from sc.tl.louvain (init="louvain", the default and
+# the tutorial's choice), which needs the louvain package. Wheels exist for
+# louvain 0.8.1 (igraph<0.11) and 0.8.2 (igraph<0.12); 0.8.2 lets igraph be 0.11.
+louvain==0.8.2
+igraph>=0.11,<0.12
+# The same scanpy as the other adapters.
+scanpy==1.11.5
+# louvain imports pkg_resources at import time, and setuptools 82 removed it
+# (torch 2.11 also asks for setuptools<82; pinned here in case torch changes).
+setuptools<82

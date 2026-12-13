@@ -1,0 +1,12 @@
+# Import an existing obs column of the input as an analysis: labels made
+# elsewhere (a published annotation, an earlier run), so Celldega compares them
+# with the rest. Runs in dega-multiverse's own process; no environment.
+[method]
+name = "labels"
+kind = "labels"
+display_name = "Imported labels"
+description = "An existing obs column of the input, imported as an analysis"
+obs_params = ["column"]
+
+[params]
+column = ""  # required: an obs column given to prepare(obs_columns=[...])

@@ -1,0 +1,86 @@
+# SpaGCN on square bins of cells: its dense n x n matrices don't fit for ~100k
+# cells, so cells are summed into bin_um bins (each bin at its square's centre),
+# SpaGCN runs on the bins as in its tutorial (gene filters, normalize, log1p,
+# PCA, l from p, Louvain-initialized graph-convolutional DEC, refinement), and
+# each cell takes its bin's domain. bin_um = 0 runs on cells (small data only).
+
+[method]
+name = "spagcn"
+display_name = "SpaGCN"
+description = "Graph-convolutional deep embedded clustering of square bins, refined; cells take their bin's domain"
+upstream = "https://github.com/jianhuupenn/SpaGCN"
+upstream_version = "1.2.7"
+citation = "Hu et al. (2021) SpaGCN: Integrating gene expression, spatial location and histology to identify spatial domains and spatially variable genes by graph convolutional network. Nat Methods 18:1342-1351, doi:10.1038/s41592-021-01255-8"
+spatial = true
+element_type = "cell"
+scale_param = "bin_um"
+key_packages = ["SpaGCN", "torch", "scanpy", "louvain", "igraph", "scikit-learn", "numba", "numpy", "anndata"]
+
+[envs.main]
+python = "3.11.13"
+indexes = { cpu = "https://download.pytorch.org/whl/cpu" }
+check = "import torch, SpaGCN, louvain; assert torch.version.cuda is None, torch.version.cuda"
+
+[resources]
+memory_gb = 5             # at 100k cells, 20 µm bins: 4.7 GB on L2_12 (16,159 bins); grows with bins squared
+threads = 8
+runtime_s_per_100k = 150  # 156 s for 112k synthetic cells (16,354 bins), n_labels=10 in 4 steps, 8 threads
+gpu = "none"
+
+[params]
+bin_um = 20.0        # µm; 0: every cell is an element (dense n x n: small data only)
+max_bins = 30000     # refuse more elements than this (each n x n float32 matrix is 4 n^2 bytes)
+min_cells = 3        # prefilter_genes: keep genes counted in at least this many bins
+p = 0.5              # search_l: share of expression from the neighbourhood
+num_pcs = 50
+res = 0.4            # Louvain resolution of the initial clusters (SpaGCN.train default)
+lr = 0.05            # tutorial values (SpaGCN.train defaults: 0.005, 2000, 1e-3)
+max_epochs = 200
+tol = 0.005
+refine = "square"    # "square" (4 neighbours), "hexagon" (6) or "none"
+seed = 100           # tutorial r_seed = t_seed = n_seed = 100
+
+[params.short]
+bin_um = "bin"
+res = "res"
+p = "p"
+num_pcs = "pc"
+max_epochs = "ep"
+refine = "ref"
+
+[[stages]]
+name = "bins"
+params = ["bin_um", "max_bins", "min_cells"]
+
+[[stages]]
+name = "graph"
+params = ["p"]
+
+[[stages]]
+name = "pca"
+params = ["num_pcs", "seed"]
+
+[[stages]]
+name = "cluster"
+params = ["res", "lr", "max_epochs", "tol", "refine", "seed"]
+
+[n_labels]
+mode = "search"
+search_param = "res"
+bounds = [0.01, 3.0]
+increasing = true
+max_iter = 15
+
+[smoke]
+bin_um = 50.0        # the synthetic cells are ~22 µm apart: ~6 cells per bin, as 20 µm bins give on real sections
+
+[outputs.extras]
+bins = { file = "bins.parquet", kind = "table" }  # per bin: centre, cell count, label, unrefined label
+
+[presets.tutorial]
+source = "SpaGCN tutorial (github.com/jianhuupenn/SpaGCN, tutorial.md): p=0.5, lr=0.05, max_epochs=200, tol=5e-3, seeds 100"
+params = { p = 0.5, lr = 0.05, max_epochs = 200, tol = 0.005, seed = 100 }
+
+[presets.reference_l2_12]
+source = "dega-domains reference run on L2_12 (spec section 14): 20 µm bins, p=0.5, res 0.25 (10 domains), square refinement"
+params = { bin_um = 20.0, p = 0.5, res = 0.25, refine = "square" }

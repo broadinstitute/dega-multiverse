@@ -1,0 +1,45 @@
+# A test method: vertical bands of the tissue. Runs in the test interpreter.
+[method]
+name = "dummy"
+display_name = "Dummy bands"
+description = "Vertical bands of the tissue (tests only)"
+spatial = true
+key_packages = ["numpy", "pandas"]
+
+[envs.main]
+python = "system"
+
+[resources]
+memory_gb = 0.1
+threads = 1
+runtime_s_per_100k = 5
+
+[params]
+smooth = 1.0
+n_bands = 3
+seed = 0
+fail = false
+sleep = 0.0
+
+[params.short]
+n_bands = "b"
+
+[[stages]]
+name = "prep"
+params = ["smooth"]
+persist = true
+
+[[stages]]
+name = "cut"
+params = ["n_bands", "seed", "fail", "sleep"]
+
+[n_labels]
+mode = "exact"
+param = "n_bands"
+
+[smoke]
+sleep = 0.0
+
+[presets.wide]
+source = "test preset"
+params = { n_bands = 2 }
