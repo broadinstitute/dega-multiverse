@@ -16,7 +16,7 @@ from __future__ import annotations
 
 __version__ = "0.1.0.dev0"
 
-from dega_multiverse.collect import collect, describe, provenance
+from dega_multiverse.collect import collect, describe, provenance, universes
 from dega_multiverse.input import prepare
 from dega_multiverse.monitor import monitor
 from dega_multiverse.plan import Multiverse, open  # noqa: A004 - dmv.open(workdir)
@@ -33,4 +33,5 @@ __all__ = [
     "open",
     "prepare",
     "provenance",
+    "universes",
 ]

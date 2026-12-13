@@ -81,9 +81,16 @@ print(dmv.describe(adata))        # a methods paragraph
 ```
 
 Then compare the universes in Celldega: `dega.set.concat_sets`, `calc_overlap`, `match_colors`,
-`calc_dispute`, and a `Yearbook` with one portrait per universe. Pass `dmv.provenance(adata, name)` as
-the `provenance=` of each `SetCollection`. See
-[examples/leiden_sweep_synthetic.py](examples/leiden_sweep_synthetic.py).
+`calc_dispute`, and a multiverse `Yearbook` with one portrait per universe
+(`multiverse=dmv.universes(adata)`, which titles each one). Pass `dmv.provenance(adata, name)` as the
+`provenance=` of each `SetCollection`. Examples:
+
+- [examples/Broad-Allen_Dev-Mouse-Brain_E15.5_Domain_Multiverse.ipynb](examples/Broad-Allen_Dev-Mouse-Brain_E15.5_Domain_Multiverse.ipynb):
+  eight domain methods on one public Xenium section of the developing mouse brain, their consensus
+  neighborhoods, and a multiverse Yearbook linked to a Clustergram of the domains' overlaps and gene
+  signatures.
+- [examples/leiden_sweep_synthetic.py](examples/leiden_sweep_synthetic.py): a Leiden sweep on
+  synthetic data.
 
 From a terminal:
 
@@ -97,6 +104,10 @@ dega-multiverse collect runs/section_1 runs/section_1/multiverse.h5ad
 
 `$DEGA_MULTIVERSE_HOME` (default `~/.cache/dega-multiverse`) holds the environments, caches and job
 state. Keep it on local disk.
+
+**Reproducible environments without containers.** Each method's environment is built by uv from a
+committed lock with hashes for every file, on an exact Python version (e.g. 3.11.13). kNN graphs are
+built single-threaded, because pynndescent's graph changes with the thread count.
 
 ## Development
 

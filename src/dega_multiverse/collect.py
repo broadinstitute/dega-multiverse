@@ -335,6 +335,49 @@ def provenance(adata: AnnData, analysis: str | None = None) -> dict[str, Any]:
     return record
 
 
+def universes(adata: AnnData, analyses: Sequence[str] | None = None) -> dict[str, str]:
+    """``{title: obs column}`` of the analyses :func:`collect` added, in their order:
+    the ``multiverse`` of a Celldega Yearbook, a portrait per analysis::
+
+        dega.viz.Yearbook(base_url=..., adata=adata, multiverse=dmv.universes(adata))
+
+    A title is the method's display name. Analyses of one method also say what
+    sets them apart: their sweep coordinates, or else the parameters whose values
+    differ between them (``"Hextile niches · diameter 100"``).
+
+    Args:
+        adata: An AnnData that :func:`collect` wrote.
+        analyses: The analyses to include, in this order (default: all of them).
+    """
+    from dega_multiverse.utils import format_value
+
+    records = provenance(adata)["analyses"]
+    names = list(analyses) if analyses is not None else list(records)
+    unknown = [n for n in names if n not in records]
+    if unknown:
+        raise KeyError(f"no analyses {unknown}; collected: {sorted(records)}")
+    groups: dict[str, list[str]] = {}
+    for name in names:
+        groups.setdefault(records[name].get("display_name") or records[name]["method"], []).append(name)
+    titles: dict[str, str] = {}
+    for display, group in groups.items():
+        if len(group) == 1:
+            titles[group[0]] = display
+            continue
+        # sweep coordinates when every analysis has them, else the parameters;
+        # only the ones whose values differ within the group
+        coords = [records[n].get("coords") for n in group]
+        source = coords if all(coords) else [records[n].get("params") or {} for n in group]
+        keys = list(dict.fromkeys(k for these in source for k in these))
+        differing = [k for k in keys if len({json.dumps(c.get(k), sort_keys=True) for c in source}) > 1]
+        for name, these in zip(group, source, strict=True):
+            parts = ", ".join(f"{k} {format_value(these.get(k))}" for k in differing)
+            titles[name] = f"{display} · {parts or name}"
+    if len(set(titles.values())) < len(titles):  # still ambiguous: name them by analysis
+        titles = {n: f"{titles[n]} ({n})" for n in names}
+    return {titles[n]: records[n]["obs_column"] for n in names if records[n]["obs_column"] in adata.obs}
+
+
 def _fmt(values: list[Any]) -> str:
     from dega_multiverse.utils import format_value
 

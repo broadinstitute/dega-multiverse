@@ -297,7 +297,7 @@ spatial = false                  # does the method use spatial positions?
 platforms = ["linux-x86_64", "macos-arm64"]
 
 [envs.main]                      # one table per environment; SpatialFusion has main + scgpt
-python = "3.11"
+python = "3.11.13"               # the exact version: uv builds every environment with it
 indexes = { cpu = "https://download.pytorch.org/whl/cpu" }   # if torch is needed
 check = "import scanpy, leidenalg"
 
@@ -382,6 +382,12 @@ files, which cite their source.
   - **`bin_elements(xy, size)`:** square bins for methods that cannot run on every cell (SpaGCN, GASTON):
     bin index per element, centres and centroids, `aggregate(X)` to sum counts per bin, and
     `to_elements(labels)` to give each cell its bin's label.
+  - **`neighbors(adata, **kwargs)`:** `sc.pp.neighbors` with `KNN_THREADS = 1` numba thread. Above 4,096
+    cells scanpy uses pynndescent, whose graph depends on the thread count: on 46,691 cells (the
+    SpatialFusion tutorial data), 5,222 of 834,750 kNN entries differed between 1 and 10 threads, while
+    each thread count alone repeats exactly.
+    So the graph, and every label made from it, no longer depends on how many threads a job was given.
+    leiden, hextile, graphst and spatialfusion build their kNN graphs with it.
 
 ### 8.4 Stages and shared intermediates
 - **Why stages.** A sweep of 27 Leiden analyses must not load the 112k × 10k input 27 times, or redo PCA
@@ -456,6 +462,11 @@ reproduced, and the core stays light.
     runs are on Linux.
   - Every `requirements.<env>.in` includes `constraints/base.in`: `pyarrow`, `pynndescent==0.5.13`,
     `umap-learn==0.5.12` (section 15), and the anndata floor that can read the input.
+  - Locks are compiled with `--generate-hashes`, so `uv pip sync` installs only the exact wheels and
+    sdists that were locked; a file that changes on an index fails the build instead of installing.
+  - `python` in `method.toml` is an exact version (`3.11.13`; `3.10.22` for SpatialFusion, whose dgl
+    needs 3.10). uv's managed Pythons make that version available on every platform, so environments
+    differ by platform and accelerator only.
 - **Platforms:** `platforms` in `method.toml`. On an unsupported platform, `env build` skips the method
   with a clear message (e.g. SpatialFusion's dgl 2.1.0 is Linux only).
 - **Build:**
@@ -661,6 +672,12 @@ dega.viz.Yearbook(base_url=degafiles_url, adata=adata,
                   color=[f"domain_{n}" for n in names] + ["consensus", "dispute"])
 ```
 
+**Titles for portraits.** `dmv.universes(adata, analyses=None)` returns `{title: obs_column}` for a
+multiverse Yearbook (`Yearbook(..., multiverse=dmv.universes(adata))`). The title is the method's
+`display_name`; analyses of one method add the parameters that differ between them (sweep coordinates
+when every analysis has them), e.g. `Hextile niches (Celldega) · diameter=100`, and the analysis name
+if titles would still repeat.
+
 **Choosing voters.** `calc_dispute` is the per-cell voting: every source stacked into the collection
 votes, except the reference. To choose voters, stack only those analyses. `spatial` and `scale_um` in the
 provenance let the notebook pick them, e.g. spatial methods at one scale (section 17).
@@ -840,6 +857,8 @@ native adapters, with stages.
   checkpoints hold GPU tensors and need `map_location="cpu"`.
 - **Thread caps:** set the BLAS and numba variables before importing numpy, and set torch threads.
   Without caps, parallel jobs oversubscribe the CPUs.
+- **kNN graphs depend on threads:** pynndescent (scanpy above 4,096 cells) gives a different graph with
+  a different numba thread count. Build kNN graphs single-threaded (`ctx.neighbors`, section 8.3).
 - **Peak memory** must include child processes: SpatialFusion's scGPT step runs as a subprocess.
 - **Storage:** `/home/jovyan/workbench` is an s3fs mount, where small files, symlinks and directory
   listings are slow or unreliable.
