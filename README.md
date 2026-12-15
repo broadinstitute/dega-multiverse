@@ -12,7 +12,7 @@ to [Celldega](https://github.com/broadinstitute/celldega) to compare.
 | method | what it does | units | label count |
 |---|---|---|---|
 | `leiden` | Leiden on a kNN graph of PCA (scanpy); the reference for parameter sweeps | cells | search (resolution) |
-| `hextile` | niches: hexagons clustered by cell-category composition (Celldega 0.29.1) | hexagons → cells | search (resolution) |
+| `hextile` | niches: hexagons clustered by cell-category composition (Celldega 0.30.0) | hexagons → cells | search (resolution) |
 | `points2regions` | Points2Regions 0.0.6: k-means of smoothed gene-count rasters | cells as points | exact |
 | `spagcn` | SpaGCN 1.2.7: graph-convolutional clustering, refined | 20 µm bins → cells | search (resolution) |
 | `graphst` | GraphST 1.1.1: contrastive graph embedding, Leiden instead of mclust, refined | cells | search (resolution) |
@@ -89,6 +89,9 @@ Then compare the universes in Celldega: `dega.set.concat_sets`, `calc_overlap`, 
   eight domain methods on one public Xenium section of the developing mouse brain, their consensus
   neighborhoods, and a multiverse Yearbook linked to a Clustergram of the domains' overlaps and gene
   signatures.
+- [examples/Broad-Allen_Dev-Mouse-Brain_E15.5_Domain_Multiverse_Viz.ipynb](examples/Broad-Allen_Dev-Mouse-Brain_E15.5_Domain_Multiverse_Viz.ipynb):
+  the Celldega exploration alone, read from that multiverse's work folder. It runs no method and
+  downloads no dataset.
 - [examples/leiden_sweep_synthetic.py](examples/leiden_sweep_synthetic.py): a Leiden sweep on
   synthetic data.
 

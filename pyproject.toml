@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dega-multiverse"
-version = "0.1.0.dev0"
+dynamic = ["version"]  # from src/dega_multiverse/__init__.py; set it with `hatch version`
 description = "Run many analyses of one spatial dataset, with provenance, and hand them to Celldega to compare"
 readme = "README.md"
 license = { file = "LICENSE.txt" }
@@ -43,7 +43,16 @@ dev = [
 dega-multiverse = "dega_multiverse.cli:main"
 
 [project.urls]
+Repository = "https://github.com/broadinstitute/dega-multiverse"
 Celldega = "https://github.com/broadinstitute/celldega"
+
+[tool.hatch.version]
+path = "src/dega_multiverse/__init__.py"
+
+# The source distribution is public on PyPI: only what is needed to build and test.
+# The design specs, the examples and work folders stay out of it.
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/README.md", "/LICENSE.txt"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dega_multiverse"]

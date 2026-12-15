@@ -14,7 +14,7 @@ the labels to Celldega, which compares them.
 
 from __future__ import annotations
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 from dega_multiverse.collect import collect, describe, provenance, universes
 from dega_multiverse.input import prepare

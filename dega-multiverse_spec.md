@@ -8,7 +8,7 @@ wrong in practice, change it and record why.
 `src/dega_multiverse/`: `prepare`, the plan (`add`, `sweep`, presets, multi-method sweeps), the
 environments (universal locks, build, check, list, prune), the supervisor, stages and the stage cache,
 smoke runs, `collect` with label QC, `provenance`, `describe`, the progress widget and the CLI. The
-adapters are `leiden`, `hextile` (Celldega 0.29.1), `labels` and the five domain adapters of milestone 4
+adapters are `leiden`, `hextile` (Celldega 0.30.0), `labels` and the five domain adapters of milestone 4
 (`points2regions`, `spagcn`, `graphst`, `gaston`, `spatialfusion`, section 14). Each passes `env check
 --smoke` on macOS arm64; none has been built on Linux or run on L2_12 yet, so the rest of milestone 4's
 acceptance (and milestones 5–7) is open. Section 19 lists what the SACCELERATOR paper added to this
@@ -644,7 +644,7 @@ reproduced, and the core stays light.
 - This lets milestone 5 work without rerunning anything.
 
 ### 12.3 What Celldega does with it (Celldega 0.30)
-Celldega 0.30.0 is unreleased. Its comparison tools are on branch `clerk_named_clustergrams` (PR #399):
+Celldega 0.30.0 is on PyPI (released 2026-12-15) and has the comparison tools of PR #399:
 `celldega.set` has `concat_sets`, `calc_overlap`, `calc_signature`, `match_colors` and `calc_dispute`.
 In 0.30 these are module functions; 0.29's methods on `SetCollection` are gone.
 
@@ -927,6 +927,9 @@ native adapters, with stages.
      The public datasets of SACCELERATOR's benchmark are candidates for a public end-to-end check;
    - Slurm and cloud-batch executors, containers;
    - cohorts, analyses that depend on other analyses, comparing continuous outputs;
+   - a hextile diameter sweep, e.g. `mv.sweep("hextile", grid={"diameter": [50, 100, 200]},
+     category=...)`. `sweep()` already accepts it (`hextile_d50`, `hextile_d100`, `hextile_d200`); run it
+     end to end, and add it to an example and the tests;
    - the Celldega suggestions of section 12.4.
 
 ## 17. Open questions

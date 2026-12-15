@@ -1,6 +1,6 @@
 # hextile
 
-Niches from hexagonal tiles, with Celldega 0.29.1 (Python 3.11):
+Niches from hexagonal tiles, with Celldega 0.30.0 (Python 3.11):
 `celldega.nbhd.generate_hextile(adata, diameter)` →
 `celldega.nbhd.calc_nbhd_by_pop(adata, hexes, category, min_cells)` (each
 hexagon's composition of `category`) → PCA → kNN graph → Leiden over hexagons.

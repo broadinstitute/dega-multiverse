@@ -1,4 +1,4 @@
-celldega==0.29.1
+celldega==0.30.0
 scanpy==1.11.5
 leidenalg
 igraph
